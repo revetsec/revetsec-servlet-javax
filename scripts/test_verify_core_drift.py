@@ -296,30 +296,43 @@ class WorkflowTests(unittest.TestCase):
                     clear_core = "python3 adapter/scripts/ci-clear-pinned-core.py"
                     self.assertNotIn("rm -rf ~/.m2/repository/com/revetsec", job)
                     self.assertEqual(2, job.count(clear_core))
+                    self.assertNotIn("cache: maven", job)
+                    self.assertNotIn("cache-dependency-path:", job)
                     if name == "static-analysis":
                         cache_step = job.index("name: Cache Maven dependencies for static analysis")
-                        self.assertLess(job.index("cache-jdk: true"), cache_step)
-                        self.assertLess(cache_step, job.index(clear_core))
-                        self.assertNotIn("cache: maven", job)
-                        self.assertIn("uses: actions/cache@", job)
-                        self.assertIn("path: ~/.m2/repository", job)
-                        prefix = "maven-${{ runner.os }}-${{ runner.arch }}-jdk21-${{ github.job }}-"
-                        self.assertIn("key: " + prefix + "${{ hashFiles('adapter/pom.xml', 'core/pom.xml', "
-                                      "'adapter/.mvn/**', 'core/.mvn/**') }}", job)
-                        self.assertIn("restore-keys: |\n            " + prefix, job)
                     else:
-                        self.assertLess(job.index("cache: maven"), job.index(clear_core))
-                    if name == "test":
-                        self.assertIn("cache-dependency-path: |\n"
-                                      "            adapter/pom.xml\n            core/pom.xml", job)
-                    else:
-                        self.assertNotIn("cache-dependency-path:", job)
+                        group = "container" if name.endswith("-container") else "adapter"
+                        marker = "&" if name in ("test", "scim-container") else "*"
+                        cache_step = job.index(f"- {marker}{group}-dependencies")
+                        self.assertLess(job.index("maven-path"), cache_step)
+                    self.assertLess(job.index("cache-jdk: true"), cache_step)
+                    self.assertLess(cache_step, job.index(clear_core))
                     self.assertLess(job.index(clear_core), job.index("-f core/pom.xml"))
                     self.assertLess(job.index("-f core/pom.xml"), job.index("-f adapter/pom.xml"))
                     self.assertLess(job.rindex("-f adapter/pom.xml"), job.rindex(clear_core))
                     final_step = "Clear locally installed core before saving the Maven cache"
                     self.assertEqual(final_step, re.findall(r"(?m)^      - name: (.+)$", job)[-1])
                     self.assertIn(f"      - name: {final_step}\n        run: {clear_core}", job)
+
+    def test_maven_caches_include_both_checkouts_and_restore_by_build_type(self):
+        jobs = self.jobs()
+        prefixes = {
+            "test": "ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-",
+            "scim-container": "ci-maven-${{ runner.os }}-${{ runner.arch }}-container-",
+            "static-analysis": "maven-${{ runner.os }}-${{ runner.arch }}-jdk21-${{ github.job }}-",
+        }
+        for name, prefix in prefixes.items():
+            with self.subTest(job=name):
+                job = jobs[name]
+                self.assertRegex(job, r"(?m)^        uses: actions/cache@[0-9a-f]{40} #")
+                self.assertIn("key: " + prefix + "${{ hashFiles('adapter/pom.xml', 'core/pom.xml', "
+                              "'adapter/.mvn/**', 'core/.mvn/**') }}", job)
+                self.assertIn("restore-keys: |\n            " + prefix + "\n", job)
+                if name == "static-analysis":
+                    self.assertIn("path: ~/.m2/repository", job)
+                else:
+                    self.assertIn("path: ${{ steps.maven.outputs.repository }}", job)
+                    self.assertIn("setup-java-${{ runner.os }}-x64-maven-", job)
 
     def test_core_is_installed_without_tests_and_only_the_javadoc_gate_builds_its_javadoc(self):
         build_jobs = {name: job for name, job in self.jobs().items() if "-f core/pom.xml" in job}

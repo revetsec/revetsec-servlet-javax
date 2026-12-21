@@ -39,14 +39,17 @@ Implement each `ApplicationSecurity.admit*` method to authenticate the caller,
 resolve account identity from server-owned state, enforce exact Host, and call
 `ServletBrowserRequestOrigins.browserRequestOriginResultFor` for browser mutation routes.
 Reject duplicate visible Cookie, Origin, Sec-Fetch-Site, CSRF and Content-Type
-headers, and perform bounded body admission before calling core. For the three
-code submissions, require `text/plain` with a short ASCII body read from
-`getInputStream()` at a fixed cap plus one byte. Never use `getParameter*` or
-decode a form body for these routes: a parameter map can hide duplicate input
-and cannot preserve the raw request. Check the complete body and media type
-before spending a valid code. The six-digit TOTP value remains a `String`, so
-leading zeroes survive. The trusted edge and container must also reject
-ambiguous framing or physical duplicates that the Servlet API collapses.
+headers. Inside the Cookie header, read only your own cookie: refuse a second
+occurrence of its name, check its exact format, and ignore every other cookie,
+whatever it contains. Other software on the host sets those, and Google's
+`g_state`, for example, holds JSON. Then perform bounded body admission before
+calling core. For the three code submissions, require `text/plain` with a short
+ASCII body read from `getInputStream()` at a fixed cap plus one byte. Never use
+`getParameter*` or decode a form body for these routes: a parameter map can hide
+duplicate input and cannot preserve the raw request. Check the complete body and
+media type before spending a valid code. The six-digit TOTP value remains a
+`String`, so leading zeroes survive. The trusted edge and container must also
+reject ambiguous framing or physical duplicates that the Servlet API collapses.
 
 The app's pending login follows successful **primary authentication**. It has
 a short fixed expiry, session cookie, CSRF secret and server-owned operation
@@ -88,7 +91,7 @@ warning-fatal checks. The annotation JARs are build-time only:
 ```shell
 mkdir -p /private/tmp/revetsec-javax-totp-recipe
 "$JAVA_HOME/bin/javac" --release 17 -proc:none -Xlint:all -Werror \
-  -cp "../revetsec/target/revetsec-1.0.0.jar:target/revetsec-servlet-javax-1.0.0.jar:$HOME/.m2/repository/javax/servlet/javax.servlet-api/4.0.1/javax.servlet-api-4.0.1.jar:$HOME/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:$HOME/.m2/repository/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar" \
+  -cp "../revetsec/target/revetsec-1.2.0.jar:target/revetsec-servlet-javax-1.2.0.jar:$HOME/.m2/repository/javax/servlet/javax.servlet-api/4.0.1/javax.servlet-api-4.0.1.jar:$HOME/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:$HOME/.m2/repository/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar" \
   -d /private/tmp/revetsec-javax-totp-recipe docs/ServletTotpRecipe.java
 ```
 
@@ -110,9 +113,9 @@ one-host test recipe.
 
 ```shell
 python3 verification/totp-container/run.py \
-  --tomcat-archive /private/tmp/apache-tomcat-9.0.123.tar.gz \
-  --core-jar ../revetsec/target/revetsec-1.0.0.jar \
-  --adapter-jar target/revetsec-servlet-javax-1.0.0.jar \
+  --tomcat-archive /private/tmp/apache-tomcat-9.0.125.tar.gz \
+  --core-jar ../revetsec/target/revetsec-1.2.0.jar \
+  --adapter-jar target/revetsec-servlet-javax-1.2.0.jar \
   --java-home "$JAVA_HOME" \
   --output /private/tmp/revetsec-totp-javax-evidence
 ```

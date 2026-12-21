@@ -1,8 +1,8 @@
 {
-  "version": "9.0.123",
-  "archiveSha512": "64b1130e719399c0a409e6996081433b16af8d9c89266c7aaa9849af70a1815feca91e13896f5ccc41451dc5759716d1c84882682de955822c30509de102f290",
-  "url": "https://downloads.apache.org/tomcat/tomcat-9/v9.0.123/bin/apache-tomcat-9.0.123.tar.gz",
-  "checkedOn": "2026-10-13",
+  "version": "9.0.125",
+  "archiveSha512": "8ade0e83353f9b96ba3780c03c74f3f077b09602e3c3a2071f8e64214a55434a4374e6457443a9a84d8d8427fa184cd956383c7003aae0562839d7994e785f31",
+  "url": "https://downloads.apache.org/tomcat/tomcat-9/v9.0.125/bin/apache-tomcat-9.0.125.tar.gz",
+  "checkedOn": "2026-12-21",
   "license": "Apache-2.0",
   "releaseSource": "https://tomcat.apache.org/download-90.cgi",
   "advisorySource": "https://tomcat.apache.org/security-9.html",
